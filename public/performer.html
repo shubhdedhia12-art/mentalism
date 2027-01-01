@@ -1,0 +1,116 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="apple-mobile-web-app-capable" content="yes"><title>Calculator</title><meta name="theme-color" content="#000000">
+<style>
+*{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body{margin:0;background:#000;color:#fff;font-family:system-ui,sans-serif;height:100dvh;display:flex;flex-direction:column;justify-content:flex-end;padding:12px;max-width:440px;margin:auto}
+#screen{text-align:right;padding:0 8px 8px}#hist{color:#6b6b70;font-size:15px;min-height:44px;word-break:break-word}#main{font-size:68px;font-weight:300;overflow:hidden}
+#pad{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;touch-action:none}
+#pad button{aspect-ratio:1;border:0;border-radius:50%;font-size:30px;background:#333;color:#fff;touch-action:none}
+#pad button:active{filter:brightness(1.6)}
+#pad .t{background:#a5a5a5;color:#000}#pad .o{background:#ff9f0a}#pad .z{grid-column:span 2;aspect-ratio:auto;border-radius:99px}
+dialog{background:#1c1c1e;color:#fff;border:0;border-radius:14px;width:92%}dialog input,dialog button{width:100%;margin:6px 0;padding:10px;border-radius:8px;border:0;font-size:16px;-webkit-user-select:text;user-select:text}
+</style><script>document.head.insertAdjacentHTML('beforeend', `<link rel="manifest" href="/manifest/${location.pathname.split('/')[2]}.json">`)</script></head><body>
+<div id="screen"><div id="hist"></div><div id="main">0</div></div><div id="pad"></div>
+<dialog id="panel"><p id="link" style="-webkit-user-select:text;user-select:text;word-break:break-all"></p>
+<button id="modeBtn"></button><input id="img" placeholder="Forced image URL (https://…)"><input id="ans" placeholder="Forced answer / article title"><button id="share">Share spectator link</button><input id="city" placeholder="Forced city (map)"><input id="vid" placeholder="Forced YouTube link"><button id="queue">Queue force</button><button id="save">Save as preset</button><div id="presets"></div><button id="close">Close</button></dialog>
+<script>
+const code = location.pathname.split('/')[2], $ = id => document.getElementById(id);
+let k; try { k = localStorage.getItem('k' + code); } catch {}
+if (!k) { k = Math.random().toString(36).slice(2) + Date.now().toString(36); try { localStorage.setItem('k' + code, k); } catch {} }
+const post = m => fetch(`/api/${code}/p`, { method: 'POST', body: JSON.stringify({ ...m, k }) }).catch(() => {});
+
+// ---- peek + speech
+let tts = false, mode = 'search', spoken = '', pause;
+const peek = t => $('hist').textContent = t;
+function say(t) { if (!tts || !t || t === spoken) return; spoken = t; if (window.Android) return Android.speak(t); speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.volume = .5; u.rate = .95; speechSynthesis.speak(u); }
+const es = new EventSource(`/events/${code}/p?k=${k}`);
+es.onerror = () => { if (es.readyState === 2) peek('Room in use. Pick another code.'); };
+es.onmessage = e => {
+  const m = JSON.parse(e.data);
+  if (m.type === 'state') { mode = m.mode; $('modeBtn').textContent = 'Spectator page: ' + mode; }
+  if (m.type === 'presence') peek(m.count ? '·' : '');
+  if (m.type === 'typing' || m.type === 'submit') {
+    peek(m.text + (m.type === 'submit' ? ' ✓' : ''));
+    clearTimeout(pause);
+    if (m.type === 'submit') say(m.text); else pause = setTimeout(() => say(m.text), 1500);
+  }
+  if (m.type === 'words') { peek(m.words.join(' · ')); clearTimeout(pause); pause = setTimeout(() => say(m.words[0]), 900); }
+};
+
+// ---- calculator
+let cur = '0', acc = null, op = null, fresh = true;
+const calc = (a, b, o) => o === '+' ? a + b : o === '−' ? a - b : o === '×' ? a * b : a / b;
+const show = v => Number.isFinite(v) ? String(+v.toPrecision(10)) : 'Error';
+function press(x) {
+  if (x === 'AC') { cur = '0'; acc = op = null; fresh = true; swipes = []; peek(''); }
+  else if (/\d/.test(x)) { cur = fresh || cur === '0' ? x : cur.length < 12 ? cur + x : cur; fresh = false; }
+  else if (x === '.') { if (fresh) cur = '0'; if (!cur.includes('.')) cur += '.'; fresh = false; }
+  else if (x === '±') cur = show(-cur);
+  else if (x === '%') cur = show(cur / 100);
+  else { if (op && !fresh) cur = show(calc(acc, +cur, op)); else if (x === '=' && op) cur = show(calc(acc, +cur, op)); acc = +cur; op = x === '=' ? null : x; fresh = true; }
+  $('main').textContent = cur;
+}
+['AC','±','%','÷','7','8','9','×','4','5','6','−','1','2','3','+','0','.','='].forEach(x => {
+  const b = document.createElement('button'); b.textContent = b.dataset.k = x;
+  b.className = ['AC','±','%'].includes(x) ? 't' : '÷×−+='.includes(x) ? 'o' : x === '0' ? 'z' : '';
+  $('pad').appendChild(b);
+});
+
+function finish() { press('AC'); spoken = ''; clearTimeout(pause); window.speechSynthesis?.cancel(); post({ type: 'reset' }); navigator.vibrate?.(80); }
+// keep the screen on while performing
+const awake = () => { if (!document.hidden) navigator.wakeLock?.request('screen').catch(() => {}); };
+document.addEventListener('visibilitychange', awake); addEventListener('pointerup', awake, { once: true });
+
+// ---- gestures: swipe 1 = suit, swipes 2+3 = value
+const DIR = ['U','R','D','L'], SUIT = ['S','H','C','D'], SYM = ['♠','♥','♣','♦'];
+const VAL = ['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+let swipes = [], start, hold, held;
+function swipe(d) {
+  swipes.push(DIR.indexOf(d));
+  if (swipes.length < 3) return peek('•'.repeat(swipes.length));
+  const [s, g, i] = swipes; swipes = [];
+  const v = VAL[g === 3 ? 12 : g * 4 + i];
+  post({ type: 'force', force: { image: `/card/${v}${SUIT[s]}.svg` } });
+  peek(v + SYM[s]); navigator.vibrate?.(40);
+}
+$('pad').onpointerdown = e => {
+  start = { x: e.clientX, y: e.clientY, key: e.target.dataset.k }; held = false;
+  try { e.target.releasePointerCapture(e.pointerId); } catch {}
+  if (start.key === '±') hold = setTimeout(() => { held = true; $('link').textContent = `${location.origin}/s/${code}`; $('panel').showModal(); }, 700);
+  if (start.key === 'AC') hold = setTimeout(() => { held = true; finish(); }, 700);
+};
+addEventListener('pointermove', e => { if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 15) clearTimeout(hold); });
+addEventListener('pointercancel', () => { clearTimeout(hold); start = null; });
+addEventListener('pointerup', e => {
+  clearTimeout(hold); if (!start) return;
+  const dx = e.clientX - start.x, dy = e.clientY - start.y, key = start.key; start = null;
+  if (held) return;
+  if (Math.hypot(dx, dy) > 35) swipe(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'R' : 'L') : (dy > 0 ? 'D' : 'U'));
+  else if (key) press(key);
+});
+// long-press the number to toggle speech (the touch also unlocks mobile audio)
+let th;
+$('screen').onpointerdown = () => th = setTimeout(() => { tts = !tts; }, 600);
+$('screen').onpointerup = () => { clearTimeout(th); spoken = ''; if (tts) say('on'); };
+$('screen').onpointercancel = () => clearTimeout(th);
+$('screen').oncontextmenu = e => e.preventDefault();
+
+$('modeBtn').onclick = () => { mode = mode === 'search' ? 'article' : 'search'; $('modeBtn').textContent = 'Spectator page: ' + mode; post({ type: 'mode', mode }); };
+const form = () => { const o = { image: $('img').value.trim(), answer: $('ans').value.trim(), city: $('city').value.trim(), video: $('vid').value.trim() }; return Object.values(o).some(Boolean) ? o : null; };
+const queue = force => { post({ type: 'force', force }); $('panel').close(); };
+$('queue').onclick = () => queue(form());
+let presets = []; try { presets = JSON.parse(localStorage.getItem('presets')) || []; } catch {}
+function drawPresets() {
+  $('presets').textContent = '';
+  presets.forEach(p => { const b = document.createElement('button'); b.textContent = '▶ ' + p.name; b.onclick = () => queue(p.force); $('presets').appendChild(b); });
+}
+$('save').onclick = () => {
+  const force = form(); if (!force) return;
+  const name = (force.answer || force.city || force.video || force.image).slice(0, 30);
+  presets = [...presets.filter(p => p.name !== name), { name, force }];
+  try { localStorage.setItem('presets', JSON.stringify(presets)); } catch {}
+  drawPresets();
+};
+drawPresets();
+$('share').onclick = () => { const url = $('link').textContent; if (window.Android) Android.share(url); else if (navigator.share) navigator.share({ url }).catch(() => {}); else navigator.clipboard?.writeText(url); };
+$('close').onclick = () => $('panel').close();
+</script></body></html>
