@@ -17,7 +17,7 @@ jobs:
         with: { gradle-version: '8.9' }
       - run: gradle -p android assembleDebug
       - run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk Calculator.apk
-          gh release create "build-${{ github.run_number }}" Calculator.apk --title "Calculator ${{ github.run_number }}" --latest
+          cp android/app/build/outputs/apk/debug/app-debug.apk Counter.apk
+          gh release create "build-${{ github.run_number }}" Counter.apk --title "Counter ${{ github.run_number }}" --latest
         env:
           GH_TOKEN: ${{ github.token }}

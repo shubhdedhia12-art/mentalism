@@ -20,7 +20,7 @@ function handle(req, res) {
   let m;
   if ((m = url.pathname.match(/^\/manifest\/(\d{4})\.json$/))) {
     res.writeHead(200, { 'content-type': 'application/manifest+json' });
-    return res.end(JSON.stringify({ id: `/p/${m[1]}`, name: 'Calculator', short_name: 'Calculator', start_url: `/p/${m[1]}`, scope: '/p/', display: 'standalone', orientation: 'portrait', background_color: '#000000', theme_color: '#000000',
+    return res.end(JSON.stringify({ id: `/p/${m[1]}`, name: 'Counter', short_name: 'Counter', start_url: `/p/${m[1]}`, scope: '/p/', display: 'standalone', orientation: 'portrait', background_color: '#000000', theme_color: '#000000',
       icons: [192, 512].map(n => ({ src: `/icon-${n}.png`, sizes: `${n}x${n}`, type: 'image/png', purpose: 'any maskable' })) }));
   }
   if ((m = url.pathname.match(/^\/icon-(192|512)\.png$/))) {

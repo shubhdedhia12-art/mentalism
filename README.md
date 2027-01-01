@@ -19,11 +19,11 @@ Use one instance: rooms are held in memory. Vercel's serverless functions don't 
 ## Performer controls
 | Action | Result |
 |---|---|
-| Swipe 1 on keypad | Suit: Up ♠, Right ♥, Down ♣, Left ♦ |
+| Swipe 1 below the number | Suit: Up ♠, Right ♥, Down ♣, Left ♦ |
 | Swipes 2 and 3 | Value (table below) |
 | Hold the number area, release | Speech on/off (says "on") |
-| Hold ± | Hidden panel: spectator link, search/article mode, custom force |
-| Hold AC | Clears the room and sends the spectator to Google (Wikipedia in article mode) |
+| Hold ⋯ | Hidden panel: spectator link, search/article mode, custom force |
+| Hold Reset | Clears the room and sends the spectator to Google (Wikipedia in article mode) |
 
 | Swipe 2 \ Swipe 3 | Up | Right | Down | Left |
 |---|---|---|---|---|
@@ -34,10 +34,10 @@ Use one instance: rooms are held in memory. Vercel's serverless functions don't 
 
 Example: Right, Right, Down = 7 of hearts.
 
-A normal tap on AC only clears the calculator.
+A normal tap on Reset only clears the count.
 
 ## Reveals
-Hold ± to set a photo link, answer, city map or YouTube link. Save as preset for one-tap use. Queue before the spectator searches (search mode). Maps and videos show the OpenStreetMap and YouTube players.
+Hold ⋯ to set a photo link, answer, city map or YouTube link. Save as preset for one-tap use. Queue before the spectator searches (search mode). Maps and videos show the OpenStreetMap and YouTube players.
 
 ## Limits
 - The spectator page also leaves if the phone locks or they switch apps.

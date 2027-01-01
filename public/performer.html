@@ -1,12 +1,12 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="apple-mobile-web-app-capable" content="yes"><title>Calculator</title><meta name="theme-color" content="#000000">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="apple-mobile-web-app-capable" content="yes"><title>Counter</title><meta name="theme-color" content="#000000">
 <style>
 *{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 body{margin:0;background:#000;color:#fff;font-family:system-ui,sans-serif;height:100dvh;display:flex;flex-direction:column;justify-content:flex-end;padding:12px;max-width:440px;margin:auto}
-#screen{text-align:right;padding:0 8px 8px}#hist{color:#6b6b70;font-size:15px;min-height:44px;word-break:break-word}#main{font-size:68px;font-weight:300;overflow:hidden}
-#pad{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;touch-action:none}
-#pad button{aspect-ratio:1;border:0;border-radius:50%;font-size:30px;background:#333;color:#fff;touch-action:none}
+#screen{text-align:center;padding:24px 8px}#hist{color:#6b6b70;font-size:15px;min-height:44px;word-break:break-word}#main{font-size:120px;font-weight:200}
+#pad{flex:1;display:grid;grid-template-columns:1fr 1fr 1fr;grid-template-rows:1fr auto;gap:16px;align-items:center;justify-items:center;touch-action:none;padding-bottom:16px}
+#pad button{border:0;border-radius:99px;background:#222;color:#fff;font-size:18px;padding:18px 0;width:100%;touch-action:none}
 #pad button:active{filter:brightness(1.6)}
-#pad .t{background:#a5a5a5;color:#000}#pad .o{background:#ff9f0a}#pad .z{grid-column:span 2;aspect-ratio:auto;border-radius:99px}
+#pad .big{grid-column:1/-1;width:220px;height:220px;border-radius:50%;background:#2f6fed;font-size:56px}
 dialog{background:#1c1c1e;color:#fff;border:0;border-radius:14px;width:92%}dialog input,dialog button{width:100%;margin:6px 0;padding:10px;border-radius:8px;border:0;font-size:16px;-webkit-user-select:text;user-select:text}
 </style><script>document.head.insertAdjacentHTML('beforeend', `<link rel="manifest" href="/manifest/${location.pathname.split('/')[2]}.json">`)</script></head><body>
 <div id="screen"><div id="hist"></div><div id="main">0</div></div><div id="pad"></div>
@@ -36,26 +36,23 @@ es.onmessage = e => {
   if (m.type === 'words') { peek(m.words.join(' · ')); clearTimeout(pause); pause = setTimeout(() => say(m.words[0]), 900); }
 };
 
-// ---- calculator
-let cur = '0', acc = null, op = null, fresh = true;
-const calc = (a, b, o) => o === '+' ? a + b : o === '−' ? a - b : o === '×' ? a * b : a / b;
-const show = v => Number.isFinite(v) ? String(+v.toPrecision(10)) : 'Error';
+// ---- counter
+let count = 0;
+try { count = +localStorage.getItem('count') || 0; } catch {}
+function draw() { $('main').textContent = count; try { localStorage.setItem('count', count); } catch {} }
 function press(x) {
-  if (x === 'AC') { cur = '0'; acc = op = null; fresh = true; swipes = []; peek(''); }
-  else if (/\d/.test(x)) { cur = fresh || cur === '0' ? x : cur.length < 12 ? cur + x : cur; fresh = false; }
-  else if (x === '.') { if (fresh) cur = '0'; if (!cur.includes('.')) cur += '.'; fresh = false; }
-  else if (x === '±') cur = show(-cur);
-  else if (x === '%') cur = show(cur / 100);
-  else { if (op && !fresh) cur = show(calc(acc, +cur, op)); else if (x === '=' && op) cur = show(calc(acc, +cur, op)); acc = +cur; op = x === '=' ? null : x; fresh = true; }
-  $('main').textContent = cur;
+  if (x === 'Reset') { count = 0; swipes = []; peek(''); }
+  else if (x === '+1') count++;
+  else if (x === '−1') count = Math.max(0, count - 1);
+  draw();
 }
-['AC','±','%','÷','7','8','9','×','4','5','6','−','1','2','3','+','0','.','='].forEach(x => {
-  const b = document.createElement('button'); b.textContent = b.dataset.k = x;
-  b.className = ['AC','±','%'].includes(x) ? 't' : '÷×−+='.includes(x) ? 'o' : x === '0' ? 'z' : '';
+[['+1', 'big'], ['−1'], ['Reset'], ['⋯']].forEach(([x, cls]) => {
+  const b = document.createElement('button'); b.textContent = b.dataset.k = x; if (cls) b.className = cls;
   $('pad').appendChild(b);
 });
+draw();
 
-function finish() { press('AC'); spoken = ''; clearTimeout(pause); window.speechSynthesis?.cancel(); post({ type: 'reset' }); navigator.vibrate?.(80); }
+function finish() { press('Reset'); spoken = ''; clearTimeout(pause); window.speechSynthesis?.cancel(); post({ type: 'reset' }); navigator.vibrate?.(80); }
 // keep the screen on while performing
 const awake = () => { if (!document.hidden) navigator.wakeLock?.request('screen').catch(() => {}); };
 document.addEventListener('visibilitychange', awake); addEventListener('pointerup', awake, { once: true });
@@ -75,8 +72,8 @@ function swipe(d) {
 $('pad').onpointerdown = e => {
   start = { x: e.clientX, y: e.clientY, key: e.target.dataset.k }; held = false;
   try { e.target.releasePointerCapture(e.pointerId); } catch {}
-  if (start.key === '±') hold = setTimeout(() => { held = true; $('link').textContent = `${location.origin}/s/${code}`; $('panel').showModal(); }, 700);
-  if (start.key === 'AC') hold = setTimeout(() => { held = true; finish(); }, 700);
+  if (start.key === '⋯') hold = setTimeout(() => { held = true; $('link').textContent = `${location.origin}/s/${code}`; $('panel').showModal(); }, 700);
+  if (start.key === 'Reset') hold = setTimeout(() => { held = true; finish(); }, 700);
 };
 addEventListener('pointermove', e => { if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 15) clearTimeout(hold); });
 addEventListener('pointercancel', () => { clearTimeout(hold); start = null; });

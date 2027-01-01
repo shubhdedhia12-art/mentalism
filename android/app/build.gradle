@@ -2,5 +2,5 @@ plugins { id "com.android.application" }
 android {
     namespace "app.calc.mentalism"
     compileSdk 35
-    defaultConfig { applicationId "app.calc.mentalism"; minSdk 26; targetSdk 34; versionCode 1; versionName "1.0" }
+    defaultConfig { applicationId "app.tally.counter"; minSdk 26; targetSdk 34; versionCode 1; versionName "1.0" }
 }
